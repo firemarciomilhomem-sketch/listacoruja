@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Lista de compras</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<main class="app">
+  <header>
+    <h1>Lista de compras da tia coruja!</h1>
+    <img src="lorenzo.jpeg" alt="" id="lorenzo">
+    <p class="sub" id="resumo">Nada por aqui ainda.</p>
+  </header>
+
+  <div class="add">
+    <input id="campo" type="text" placeholder="Ex.: arroz, leite, tomate…" autocomplete="off" maxlength="60" aria-label="Nome do item">
+    <button class="btn-add" id="btnAdd" type="button">Adicionar</button>
+  </div>
+  <div class="toast" id="aviso" role="status" aria-live="polite"></div>
+
+  <ul id="lista"></ul>
+  <div class="empty" id="vazio">Sua lista está vazia. Digite um item acima para começar.</div>
+
+  <div class="footer" id="rodape" hidden>
+    <span id="total"></span>
+    <button class="clear" id="limpar" type="button">Limpar lista</button>
+  </div>
+</main>
+
+<script>
+(function () {
+  var KEY = "lista-de-compras";
+  var itens = [];
+  try { itens = JSON.parse(localStorage.getItem(KEY)) || []; } catch (e) { itens = []; }
+  if (!Array.isArray(itens)) itens = [];
+
+  var campo = document.getElementById("campo");
+  var lista = document.getElementById("lista");
+  var vazio = document.getElementById("vazio");
+  var aviso = document.getElementById("aviso");
+  var resumo = document.getElementById("resumo");
+  var rodape = document.getElementById("rodape");
+  var total = document.getElementById("total");
+  var avisoTimer;
+
+  function salvar() { try { localStorage.setItem(KEY, JSON.stringify(itens)); } catch (e) {} }
+
+  function mostrarAviso(msg, destaque) {
+    aviso.textContent = msg;
+    aviso.className = "toast" + (destaque ? " warn" : "");
+    clearTimeout(avisoTimer);
+    avisoTimer = setTimeout(function () { aviso.textContent = ""; }, 3500);
+  }
+
+  function chave(s) { return s.trim().toLowerCase(); }
+
+  function adicionar() {
+    var nome = campo.value.trim().replace(/\s+/g, " ");
+    if (!nome) { mostrarAviso("Digite o nome de um item.", false); campo.focus(); return; }
+
+    var existente = itens.find(function (i) { return chave(i.nome) === chave(nome); });
+    if (existente) {
+      existente.qtd += 1;
+      mostrarAviso("“" + existente.nome + "” já estava na lista. Quantidade agora: " + existente.qtd + ".", true);
+      salvar(); desenhar(existente.id);
+    } else {
+      itens.push({ id: Date.now() + Math.random(), nome: nome, qtd: 1 });
+      mostrarAviso("", false);
+      salvar(); desenhar();
+    }
+    campo.value = ""; campo.focus();
+  }
+
+  function aumentar(id) {
+    var it = itens.find(function (i) { return i.id === id; });
+    if (it) { it.qtd += 1; salvar(); desenhar(id); }
+  }
+
+  function excluir(id) {
+    itens = itens.filter(function (i) { return i.id !== id; });
+    salvar(); desenhar();
+  }
+
+  function desenhar(destaqueId) {
+    lista.innerHTML = "";
+    itens.forEach(function (it) {
+      var li = document.createElement("li");
+      if (it.id === destaqueId) li.className = "bump";
+
+      var q = document.createElement("span");
+      q.className = "qty"; q.textContent = it.qtd + "×";
+
+      var n = document.createElement("span");
+      n.className = "name"; n.textContent = it.nome;
+
+      var acoes = document.createElement("div");
+      acoes.className = "actions";
+
+      var mais = document.createElement("button");
+      mais.type = "button"; mais.className = "icon-btn plus"; mais.textContent = "+";
+      mais.setAttribute("aria-label", "Adicionar mais um " + it.nome);
+      mais.addEventListener("click", function () { aumentar(it.id); });
+
+      var del = document.createElement("button");
+      del.type = "button"; del.className = "icon-btn del";
+      del.setAttribute("aria-label", "Excluir " + it.nome);
+      del.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v5M14 11v5"/></svg>';
+      del.addEventListener("click", function () { excluir(it.id); });
+
+      acoes.appendChild(mais); acoes.appendChild(del);
+      li.appendChild(q); li.appendChild(n); li.appendChild(acoes);
+      lista.appendChild(li);
+    });
+
+    var tipos = itens.length;
+    var unidades = itens.reduce(function (s, i) { return s + i.qtd; }, 0);
+    vazio.hidden = tipos > 0;
+    rodape.hidden = tipos === 0;
+    resumo.textContent = tipos === 0 ? "Nada por aqui ainda." : tipos + (tipos === 1 ? " item" : " itens") + " na lista";
+    total.textContent = unidades + (unidades === 1 ? " unidade no total" : " unidades no total");
+  }
+
+  document.getElementById("btnAdd").addEventListener("click", adicionar);
+  campo.addEventListener("keydown", function (e) { if (e.key === "Enter") adicionar(); });
+  document.getElementById("limpar").addEventListener("click", function () {
+    if (!itens.length) return;
+    itens = []; salvar(); desenhar(); mostrarAviso("Lista limpa.", false);
+  });
+
+  desenhar();
+})();
+</script>
+</body>
+</html>
